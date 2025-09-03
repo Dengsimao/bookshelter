@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Book, BookStatus, FilterState } from './types';
-import { loadBooks, saveBooks, generateId } from './utils/storage';
+import { generateId } from './utils/storage';
 import { filterBooks, getReadingBooks, getBookStats } from './utils/helpers';
+import { listBooks, createBook, updateBook, deleteBook as deleteBookApi } from './services/books';
 
 // Components
 import BookForm from './components/BookForm';
@@ -27,16 +28,18 @@ function App() {
   const [editingBook, setEditingBook] = useState<Book | null>(null);
   const [deletingBook, setDeletingBook] = useState<Book | null>(null);
 
-  // Load books from localStorage on component mount
+  // Load books from Supabase on component mount
   useEffect(() => {
-    const loadedBooks = loadBooks();
-    setBooks(loadedBooks);
+    (async () => {
+      try {
+        const data = await listBooks();
+        setBooks(data);
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to load books from Supabase', e);
+      }
+    })();
   }, []);
-
-  // Save books to localStorage whenever books change
-  useEffect(() => {
-    saveBooks(books);
-  }, [books]);
 
   const filteredBooks = filterBooks(books, filter.search, filter.status);
   const readingBooks = getReadingBooks(books);
@@ -57,32 +60,47 @@ function App() {
     setIsDeleteConfirmOpen(true);
   };
 
-  const handleSaveBook = (bookData: Book) => {
-    if (editingBook) {
-      // Update existing book
-      setBooks(prev => prev.map(book => 
-        book.id === editingBook.id ? bookData : book
-      ));
-    } else {
-      // Add new book
-      setBooks(prev => [...prev, { ...bookData, id: generateId() }]);
+  const handleSaveBook = async (bookData: Book) => {
+    try {
+      if (editingBook) {
+        const updated = await updateBook({ ...bookData, id: editingBook.id });
+        setBooks(prev => prev.map(book => book.id === editingBook.id ? updated : book));
+      } else {
+        const toCreate: Book = { ...bookData, id: generateId() };
+        const created = await createBook(toCreate);
+        setBooks(prev => [created, ...prev]);
+      }
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to save book', e);
+    } finally {
+      setIsBookFormOpen(false);
+      setEditingBook(null);
     }
-    setIsBookFormOpen(false);
-    setEditingBook(null);
   };
 
-  const handleConfirmDelete = () => {
-    if (deletingBook) {
+  const handleConfirmDelete = async () => {
+    if (!deletingBook) return;
+    try {
+      await deleteBookApi(deletingBook.id);
       setBooks(prev => prev.filter(book => book.id !== deletingBook.id));
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to delete book', e);
+    } finally {
       setIsDeleteConfirmOpen(false);
       setDeletingBook(null);
     }
   };
 
-  const handleUpdateProgress = (book: Book, progress: number) => {
-    setBooks(prev => prev.map(b => 
-      b.id === book.id ? { ...b, progress } : b
-    ));
+  const handleUpdateProgress = async (book: Book, progress: number) => {
+    try {
+      const updated = await updateBook({ ...book, progress });
+      setBooks(prev => prev.map(b => b.id === book.id ? updated : b));
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to update progress', e);
+    }
   };
 
   const handleSearchChange = (search: string) => {

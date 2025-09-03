@@ -54,6 +54,16 @@
 npm install
 ```
 
+### 配置环境变量（Supabase 可选）
+在项目根目录创建 `.env.local` 文件，填入：
+
+```bash
+REACT_APP_SUPABASE_URL=你的supabase项目URL
+REACT_APP_SUPABASE_ANON_KEY=你的supabase anon key
+```
+
+如果不配置，将回退到控制台告警；但应用当前已改为使用 Supabase 作为数据源，请务必配置。
+
 ### 启动开发服务器
 ```bash
 npm start
@@ -162,3 +172,30 @@ interface Book {
 ---
 
 **BookShelter** - 让阅读管理变得简单而优雅 📚✨
+
+---
+
+### 数据库表结构（Supabase）
+
+创建 `books` 表（Postgres）：
+
+```sql
+create table if not exists public.books (
+  id text primary key,
+  title text not null,
+  author text not null,
+  cover text,
+  status text check (status in ('READING','FINISHED','WISHLIST')) not null,
+  progress int2 not null default 0,
+  tags text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+-- 可选：为匿名访问配置行级策略（请根据需要设置 Auth 与 RLS）
+-- 示例允许匿名读写（开发用，生产请加限制）：
+alter table public.books enable row level security;
+create policy "anon read" on public.books for select using (true);
+create policy "anon insert" on public.books for insert with check (true);
+create policy "anon update" on public.books for update using (true);
+create policy "anon delete" on public.books for delete using (true);
+```
