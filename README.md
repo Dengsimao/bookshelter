@@ -199,3 +199,35 @@ create policy "anon insert" on public.books for insert with check (true);
 create policy "anon update" on public.books for update using (true);
 create policy "anon delete" on public.books for delete using (true);
 ```
+
+---
+
+## ☁️ 在 Vercel 上部署
+
+本项目使用 CRA 构建，已提供 `vercel.json` 以支持静态构建与 SPA 路由。
+
+### 一键部署流程
+
+1. Fork 或直接使用你的 GitHub 仓库（已推送到 `https://github.com/Dengsimao/bookshelter`）。
+2. 前往 Vercel，新建项目 Import Git Repository，选择此仓库。
+3. 配置 Build & Output：
+   - Framework Preset: Create React App（或自动识别）
+   - Build Command: `npm run build`
+   - Output Directory: `build`
+4. 配置环境变量（Environment Variables）：
+   - `REACT_APP_SUPABASE_URL` = 你的 Supabase 项目 URL
+   - `REACT_APP_SUPABASE_ANON_KEY` = 你的 Supabase anon public key
+   - 环境：选择 Production + Preview
+5. 点击 Deploy，首次构建完成后即可访问生成的域名。
+
+### 本地预览生产构建
+
+```bash
+npm run build
+npx serve -s build
+```
+
+### 常见问题
+- 白屏或路由 404：确保 `vercel.json` 的 SPA 路由回退已生效（`{"src":"/(.*)","dest":"/"}`）。
+- 环境变量未生效：CRA 仅注入以 `REACT_APP_` 开头的变量。修改后需重新部署。
+- Supabase 权限问题：确保 `books` 表的 RLS 策略允许匿名读写（或根据你的安全策略调整）。
